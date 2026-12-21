@@ -1,48 +1,48 @@
 # T-SQL (SQL Server)
 
-Curso prático de T-SQL feito sobre os dados do projeto BPstat, a caminho da certificação **DP-700 (Microsoft Fabric Data Engineer)**.
-Cada aula é um ficheiro `.sql` com três partes: **notas** (para que serve), **exemplo** (para correr) e **exercícios** (com soluções no fim).
+A hands-on T-SQL course built on the BPstat project data, on the way to the **DP-700 (Microsoft Fabric Data Engineer)** certification.
+Each lesson is a `.sql` file with three parts: **notes** (what it is for), **example** (to run) and **exercises** (solutions at the end).
 
-Para preparar o computador, vê [INSTALACAO.md](INSTALACAO.md).
+To set up the computer, see [INSTALL.md](INSTALL.md).
 
-## Como usar
+## How to use
 
-1. Abre o ficheiro no SSMS, ligado a `localhost`.
-2. Lê as notas no topo, corre o exemplo com **F5** (ou seleciona só um bloco e carrega em F5).
-3. Resolve os exercícios sem olhar para a solução. Depois compara.
-4. No fim da aula: `git pull --no-edit`, `git add`, `git commit`, `git push`.
+1. Open the file in SSMS, connected to `localhost`.
+2. Read the notes at the top and run the example with **F5** (or select one block and press F5).
+3. Solve the exercises without looking at the solutions. Then compare.
+4. At the end of the lesson: `git pull --no-edit`, `git add`, `git commit`, `git push`.
 
-## Aulas
+## Lessons
 
-| N.º | Ficheiro | Tema | Estado |
+| No. | File | Topic | Status |
 | --- | --- | --- | --- |
-| 00 | `00_preparacao.sql` | Base `bpstat`, modelo em estrela e carga dos CSV (staging) | Feito |
-| 01 | `01_window_functions.sql` | LAG, LEAD, ROW_NUMBER, RANK, DENSE_RANK, médias móveis | Em curso |
-| 02 | `02_stored_procedures.sql` | Stored procedures e parâmetros | Próxima |
-| 03 | — | Carga incremental com MERGE | Por fazer |
-| 04 | — | Índices e planos de execução | Por fazer |
-| 05 | — | Transações e TRY/CATCH | Por fazer |
+| 00 | `00_setup.sql` | `bpstat` database, star schema and CSV load (staging) | Done |
+| 01 | `01_window_functions.sql` | LAG, LEAD, ROW_NUMBER, RANK, DENSE_RANK, moving averages | In progress |
+| 02 | `02_stored_procedures.sql` | Stored procedures and parameters | Next |
+| 03 | — | Incremental load with MERGE | To do |
+| 04 | — | Indexes and execution plans | To do |
+| 05 | — | Transactions and TRY/CATCH | To do |
 
-## Resumo para entrevistas
+## Interview cheat sheet
 
-| Conceito | Para que serve | Frase em inglês |
-| --- | --- | --- |
-| Modelo em estrela | Factos (números) no centro, dimensões (quem, quando) à volta | *A star schema has a fact table in the middle and dimension tables around it.* |
-| Chave primária | Não deixa repetir linhas com a mesma chave | *A primary key makes each row unique.* |
-| Chave estrangeira | Só aceita valores que existem na outra tabela | *A foreign key keeps the tables consistent.* |
-| Staging | Carregar primeiro numa tabela temporária, validar, e só depois na final | *I load the data into a staging table first.* |
-| CTE (`WITH`) | Dá nome a uma consulta para a usar a seguir; deixa o código legível | *A CTE is a named query I can reuse in the next step.* |
-| Window function | Faz contas sobre um grupo de linhas sem as juntar numa só | *A window function calculates over a set of rows but keeps every row.* |
-| `PARTITION BY` | Separa as linhas em grupos (como um GROUP BY que não junta) | *PARTITION BY splits the rows into groups.* |
-| `LAG` / `LEAD` | Vai buscar o valor da linha anterior / seguinte | *LAG returns the value from the previous row.* |
-| `ROW_NUMBER` | Numera 1, 2, 3… sem repetir; bom para "a última linha de cada grupo" | *I use ROW_NUMBER to get the latest row per group.* |
-| `RANK` | Empates repetem o número e o seguinte salta: 1, 1, 3 | *RANK gives ties the same number and skips the next one.* |
-| `DENSE_RANK` | Empates repetem e não salta: 1, 1, 2 | *DENSE_RANK does not skip numbers.* |
-| Stored procedure | Consulta guardada no servidor, com nome e parâmetros | *A stored procedure is saved code I can run with parameters.* |
+| Concept | What it is for |
+| --- | --- |
+| Star schema | A fact table (numbers) in the middle, dimension tables (who, when) around it. |
+| Primary key | Makes each row unique. |
+| Foreign key | Only accepts values that exist in the other table, so the tables stay consistent. |
+| Staging | Load the data into a temporary table first, check it, then move it to the final table. |
+| CTE (`WITH`) | A named query I can reuse in the next step; it keeps the code readable. |
+| Window function | Calculates over a set of rows but keeps every row (unlike GROUP BY). |
+| `PARTITION BY` | Splits the rows into groups, like a GROUP BY that does not collapse them. |
+| `LAG` / `LEAD` | Returns the value from the previous / next row. |
+| `ROW_NUMBER` | 1, 2, 3… never repeats; good for "the latest row per group". |
+| `RANK` | Ties get the same number and the next one is skipped: 1, 1, 3. |
+| `DENSE_RANK` | Ties get the same number and nothing is skipped: 1, 1, 2. |
+| Stored procedure | Saved code on the server that I can run with parameters. |
 
-## Erros que já cometi (e não quero repetir)
+## Mistakes I made (and don't want to repeat)
 
-- **`TOP` dentro do `WITH`**: corta as linhas antes de calcular. O `TOP` vai no `SELECT` final, sempre com `ORDER BY`.
-- **`TOP` sem `ORDER BY`**: devolve linhas quaisquer. *TOP without ORDER BY returns any rows.*
-- **Window function no `WHERE`**: não é permitido. Usa um CTE e filtra no `SELECT` seguinte. O SQL Server não tem `QUALIFY` (o Snowflake tem).
-- **Empates no `ROW_NUMBER`**: escolhe um ao acaso. Junta um desempate no `ORDER BY` (por exemplo `d.data DESC`) ou usa `RANK`.
+- **`TOP` inside the `WITH`**: it cuts the rows before the calculation. `TOP` goes in the final `SELECT`, always with `ORDER BY`.
+- **`TOP` without `ORDER BY`**: returns any rows.
+- **Window function in the `WHERE`**: not allowed. Use a CTE and filter in the next `SELECT`. SQL Server has no `QUALIFY` (Snowflake does).
+- **Ties with `ROW_NUMBER`**: it picks one at random. Add a tie-breaker to the `ORDER BY` (for example `d.data DESC`) or use `RANK`.

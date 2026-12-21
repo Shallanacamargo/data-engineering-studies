@@ -1,36 +1,36 @@
 /* =====================================================================
-   AULA 00 - PREPARAÇÃO: base, modelo em estrela e carga dos dados
+   LESSON 00 - SETUP: database, star schema and data load
    =====================================================================
 
-   NOTAS
+   NOTES
    -----
-   * Base de dados: bpstat. Esquema: gold (a camada Gold do projeto).
-   * Modelo em estrela (Kimball):
-       - gold.fact_observacao : os números (um valor por série e por data)
-       - gold.dim_serie       : o QUÊ (nome da série, unidade, fonte...)
-       - gold.dim_data        : o QUANDO (ano, trimestre, mês...)
-   * Grão da tabela de factos: uma linha por série e por data.
-   * PRIMARY KEY  : não deixa repetir a mesma chave.
-   * REFERENCES   : chave estrangeira; o facto só aceita séries e datas
-                    que existam nas dimensões.
-   * GO           : separa o script em partes (lotes). É preciso porque
-                    CREATE SCHEMA e CREATE PROCEDURE têm de começar um lote.
-   * Staging      : os CSV entram primeiro numa tabela temporária (#stg_fact),
-                    e só depois vão para a tabela final, já convertidos.
-   * A dim_data é criada a partir da chave 20251231 (formato yyyymmdd),
-     por isso não precisa de ficheiro próprio.
+   * Database: bpstat. Schema: gold (the project's Gold layer).
+   * Star schema (Kimball):
+       - gold.fact_observacao : the numbers (one value per series and date)
+       - gold.dim_serie       : the WHAT (series name, unit, source...)
+       - gold.dim_data        : the WHEN (year, quarter, month...)
+   * Grain of the fact table: one row per series and date.
+   * PRIMARY KEY  : the same key cannot appear twice.
+   * REFERENCES   : foreign key; the fact table only accepts series and
+                    dates that exist in the dimensions.
+   * GO           : splits the script into batches. Needed because
+                    CREATE SCHEMA and CREATE PROCEDURE must start a batch.
+   * Staging      : the CSV goes into a temporary table (#stg_fact) first,
+                    and only then into the final table, already converted.
+   * dim_data is built from the date key 20251231 (yyyymmdd format),
+     so it needs no file of its own.
 
-   Resultado esperado no fim: series = 2, datas = 336, factos = 359.
+   Expected at the end: series = 2, dates = 336, facts = 359.
    ===================================================================== */
 
--- 1. Base de dados (correr só uma vez)
+-- 1. Database (run only once)
 -- CREATE DATABASE bpstat;
 -- GO
 
 USE bpstat;
 GO
 
--- 2. Esquema e tabelas (correr só uma vez)
+-- 2. Schema and tables (safe to run again: only creates what is missing)
 IF SCHEMA_ID('gold') IS NULL
     EXEC('CREATE SCHEMA gold');
 GO
@@ -66,7 +66,7 @@ CREATE TABLE gold.fact_observacao (
 );
 GO
 
--- 3. Carga (pode correr várias vezes: limpa e volta a carregar)
+-- 3. Load (can run many times: it clears and loads again)
 DELETE FROM gold.fact_observacao;
 DELETE FROM gold.dim_data;
 DELETE FROM gold.dim_serie;
@@ -75,7 +75,7 @@ BULK INSERT gold.dim_serie
 FROM 'C:\Users\PrimeIt\Documents\bpstat-data-platform\data\gold\dim_serie.csv'
 WITH (FORMAT = 'CSV', FIRSTROW = 2, CODEPAGE = '65001', ROWTERMINATOR = '0x0a');
 
--- Tira o \r (fim de linha do Windows) que fica na última coluna
+-- Removes the \r (Windows line ending) left in the last column
 UPDATE gold.dim_serie
 SET unidade_medida = REPLACE(unidade_medida, CHAR(13), '');
 
@@ -86,21 +86,21 @@ BULK INSERT #stg_fact
 FROM 'C:\Users\PrimeIt\Documents\bpstat-data-platform\data\gold\fact_observacao.csv'
 WITH (FORMAT = 'CSV', FIRSTROW = 2, CODEPAGE = '65001', ROWTERMINATOR = '0x0a');
 
--- dim_data a partir da chave: CONVERT estilo 112 lê 'yyyymmdd'
+-- dim_data from the key: CONVERT style 112 reads 'yyyymmdd'
 INSERT INTO gold.dim_data (data_key, data, ano, trimestre, mes, ano_mes)
 SELECT k.data_key, x.d, YEAR(x.d), DATEPART(QUARTER, x.d), MONTH(x.d),
        CONVERT(CHAR(7), x.d, 126)
 FROM (SELECT DISTINCT data_key FROM #stg_fact) AS k
 CROSS APPLY (SELECT CONVERT(DATE, CONVERT(CHAR(8), k.data_key), 112) AS d) AS x;
 
--- NULLIF transforma texto vazio em NULL antes de converter para número
+-- NULLIF turns empty text into NULL before converting to a number
 INSERT INTO gold.fact_observacao (serie_key, data_key, valor)
 SELECT serie_key, data_key,
        CONVERT(FLOAT, NULLIF(REPLACE(valor, CHAR(13), ''), ''))
 FROM #stg_fact;
 
--- 4. Verificação
+-- 4. Check
 SELECT
     (SELECT COUNT(*) FROM gold.dim_serie)       AS series,  -- 2
-    (SELECT COUNT(*) FROM gold.dim_data)        AS datas,   -- 336
-    (SELECT COUNT(*) FROM gold.fact_observacao) AS factos;  -- 359
+    (SELECT COUNT(*) FROM gold.dim_data)        AS dates,   -- 336
+    (SELECT COUNT(*) FROM gold.fact_observacao) AS facts;   -- 359

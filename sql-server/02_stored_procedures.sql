@@ -1,30 +1,31 @@
 /* =====================================================================
-   AULA 02 - STORED PROCEDURES (procedimentos guardados)
+   LESSON 02 - STORED PROCEDURES
    =====================================================================
 
-   NOTAS
+   NOTES
    -----
-   O que é: código T-SQL guardado no servidor, com um nome, que pode
-   receber parâmetros. Corre-se com EXEC.
+   What it is: T-SQL code saved on the server, with a name, that can
+   take parameters. You run it with EXEC.
 
-   Porque se usa
-   * Reutilizar: escreves uma vez, chamas muitas vezes.
-   * Segurança: dás permissão para correr a procedure, não às tabelas.
-   * Desempenho: o SQL Server guarda o plano de execução.
-   * Cargas (ETL): é onde se escreve a lógica de carga, por exemplo o
-     MERGE da aula 03.
+   Why use them
+   * Reuse: write once, call many times.
+   * Security: grant permission to run the procedure, not to the tables.
+   * Performance: SQL Server caches the execution plan.
+   * Loads (ETL): this is where load logic lives, e.g. the MERGE in
+     lesson 03.
 
-   Partes
-   * CREATE OR ALTER PROCEDURE esquema.nome : cria, ou altera se já existir.
-   * @parametro TIPO                        : entrada da procedure.
-   * @parametro TIPO = valor                : parâmetro com valor por omissão.
-   * AS BEGIN ... END                       : o corpo.
-   * SET NOCOUNT ON                         : não mostra "(n rows affected)";
-                                              boa prática em todas.
-   * EXEC esquema.nome @parametro = valor   : corre a procedure.
-   * Prefixo usp_ = user stored procedure (evita sp_, reservado ao sistema).
+   Parts
+   * CREATE OR ALTER PROCEDURE schema.name : creates it, or changes it if
+                                             it already exists.
+   * @parameter TYPE                       : an input of the procedure.
+   * @parameter TYPE = value               : a parameter with a default.
+   * AS BEGIN ... END                       : the body.
+   * SET NOCOUNT ON                         : hides "(n rows affected)";
+                                              good practice in every one.
+   * EXEC schema.name @parameter = value    : runs the procedure.
+   * Prefix usp_ = user stored procedure (avoid sp_, reserved for system).
 
-   Em inglês (entrevista)
+   Interview phrases
    * "A stored procedure is saved code I can run with parameters."
    * "In my last project, I wrote stored procedures to load data for the
       reports we submitted to Banco de Portugal."
@@ -34,7 +35,7 @@ USE bpstat;
 GO
 
 /* ---------------------------------------------------------------------
-   EXEMPLO - valor mais alto de uma série, escolhida por parâmetro
+   EXAMPLE - highest value of a series, chosen by parameter
    --------------------------------------------------------------------- */
 CREATE OR ALTER PROCEDURE gold.usp_maximo_serie
     @nome_curto NVARCHAR(100)
@@ -56,37 +57,37 @@ BEGIN
 END;
 GO
 
--- Esperado: PIB a preços correntes | 2025-12-31 | 308538.234
+-- Expected: PIB a preços correntes | 2025-12-31 | 308538.234
 EXEC gold.usp_maximo_serie @nome_curto = N'PIB a preços correntes';
 
 
 /* =====================================================================
-   EXERCÍCIOS
+   EXERCISES
    =====================================================================
-   1. Escreve o EXEC para a taxa de depósitos.
-      Esperado: 2008 | 4.66
+   1. Write the EXEC for the deposit rate.
+      Expected: 2008 | 4.66
 
-   2. Cria gold.usp_crescimento_pib com o parâmetro @ano_inicio INT.
-      Mostra o crescimento do PIB a partir desse ano.
+   2. Create gold.usp_crescimento_pib with the parameter @ano_inicio INT.
+      Show GDP growth from that year onwards.
       Teste: EXEC gold.usp_crescimento_pib @ano_inicio = 2020;
 
-   3. Muda a procedure do exercício 2 para ter o valor por omissão
-      @ano_inicio INT = 2000, e corre-a sem parâmetro.
+   3. Change the procedure from exercise 2 to have the default
+      @ano_inicio INT = 2000, and run it without a parameter.
 
-   4. Lista as procedures que tens na base.
-      Dica: SELECT ... FROM sys.procedures
+   4. List the procedures in the database.
+      Hint: SELECT ... FROM sys.procedures
    ===================================================================== */
 
 
 /* =====================================================================
-   SOLUÇÕES
+   SOLUTIONS
    ===================================================================== */
 
--- Solução 1
+-- Solution 1
 EXEC gold.usp_maximo_serie @nome_curto = N'Taxa de novos depósitos até 1 ano';
 GO
 
--- Soluções 2 e 3 (já com o valor por omissão)
+-- Solutions 2 and 3 (already with the default value)
 CREATE OR ALTER PROCEDURE gold.usp_crescimento_pib
     @ano_inicio INT = 2000
 AS
@@ -104,16 +105,16 @@ BEGIN
     SELECT ano, valor,
            ROUND(100 * (valor / ano_anterior - 1), 2) AS crescimento_pct
     FROM pib
-    WHERE ano >= @ano_inicio          -- filtra DEPOIS do LAG, para 2000 ter o ano anterior
+    WHERE ano >= @ano_inicio          -- filters AFTER the LAG, so 2000 still has its previous year
       AND ano_anterior IS NOT NULL
     ORDER BY ano DESC;
 END;
 GO
 
 EXEC gold.usp_crescimento_pib @ano_inicio = 2020;
-EXEC gold.usp_crescimento_pib;      -- usa 2000
+EXEC gold.usp_crescimento_pib;      -- uses 2000
 
--- Solução 4
+-- Solution 4
 SELECT SCHEMA_NAME(schema_id) AS esquema, name AS procedure_nome, create_date
 FROM sys.procedures
 ORDER BY name;

@@ -1,38 +1,39 @@
 /* =====================================================================
-   AULA 01 - WINDOW FUNCTIONS (funções de janela)
+   LESSON 01 - WINDOW FUNCTIONS
    =====================================================================
 
-   NOTAS
+   NOTES
    -----
-   O que é: uma função que faz contas sobre um conjunto de linhas
-   (a "janela") e devolve um resultado POR LINHA. Ao contrário do
-   GROUP BY, não junta as linhas numa só.
+   What it is: a function that calculates over a set of rows (the
+   "window") and returns one result PER ROW. Unlike GROUP BY, it does
+   not collapse the rows into one.
 
-   Forma geral:
-       FUNÇÃO() OVER (PARTITION BY grupo ORDER BY ordem)
+   General form:
+       FUNCTION() OVER (PARTITION BY group ORDER BY order)
 
-   * OVER          : diz que é uma window function.
-   * PARTITION BY  : separa em grupos (opcional). Sem ele, a janela é tudo.
-   * ORDER BY      : a ordem dentro de cada grupo.
+   * OVER          : says it is a window function.
+   * PARTITION BY  : splits the rows into groups (optional). Without it,
+                     the window is the whole result.
+   * ORDER BY      : the order inside each group.
 
-   Funções desta aula
-   * LAG(col)        valor da linha ANTERIOR  -> variação face ao ano anterior
-   * LEAD(col)       valor da linha SEGUINTE
-   * ROW_NUMBER()    1, 2, 3, 4  (nunca repete)  -> "última linha de cada grupo"
-   * RANK()          1, 1, 3     (empate repete e salta)
-   * DENSE_RANK()    1, 1, 2     (empate repete e não salta)
+   Functions in this lesson
+   * LAG(col)        value from the PREVIOUS row -> change vs. last year
+   * LEAD(col)       value from the NEXT row
+   * ROW_NUMBER()    1, 2, 3, 4  (never repeats) -> "latest row per group"
+   * RANK()          1, 1, 3     (ties repeat, next number is skipped)
+   * DENSE_RANK()    1, 1, 2     (ties repeat, nothing is skipped)
    * AVG() OVER (... ROWS BETWEEN 11 PRECEDING AND CURRENT ROW)
-                     média móvel de 12 linhas
+                     12-row moving average
 
-   Regras importantes
-   * Não se pode usar uma window function no WHERE. Calcula-se num CTE
-     (WITH) e filtra-se no SELECT seguinte. (O Snowflake tem QUALIFY;
-     o SQL Server não.)
-   * ROW_NUMBER com empates escolhe um ao acaso: junta um desempate no
-     ORDER BY, ou usa RANK se quiseres ver todos os empatados.
-   * TOP vai no SELECT final e sempre com ORDER BY.
+   Important rules
+   * A window function cannot go in the WHERE. Calculate it in a CTE
+     (WITH) and filter in the next SELECT. (Snowflake has QUALIFY;
+     SQL Server does not.)
+   * ROW_NUMBER picks one row at random when there is a tie: add a
+     tie-breaker to the ORDER BY, or use RANK to see every tied row.
+   * TOP goes in the final SELECT, always with ORDER BY.
 
-   Em inglês (entrevista)
+   Interview phrases
    * "A window function calculates over a set of rows but keeps every row."
    * "I use LAG to compare each year with the previous one."
    * "I use ROW_NUMBER with PARTITION BY to get the latest row per group."
@@ -42,8 +43,8 @@ USE bpstat;
 GO
 
 /* ---------------------------------------------------------------------
-   EXEMPLO 1 - LAG: crescimento do PIB face ao ano anterior
-   Esperado na 1.ª linha: 2025 | 308538.23 | 5.97
+   EXAMPLE 1 - LAG: GDP growth vs. the previous year
+   Expected in the first row: 2025 | 308538.23 | 5.97
    --------------------------------------------------------------------- */
 WITH pib AS (
     SELECT d.ano, f.valor,
@@ -60,8 +61,8 @@ WHERE ano_anterior IS NOT NULL
 ORDER BY ano DESC;
 
 /* ---------------------------------------------------------------------
-   EXEMPLO 2 - ROW_NUMBER: o valor mais recente de cada série
-   Esperado: PIB 2025-12-31 308538.234 | Taxa 2026-10-31 2.01
+   EXAMPLE 2 - ROW_NUMBER: the latest value of each series
+   Expected: PIB 2025-12-31 308538.234 | Taxa 2026-10-31 2.01
    --------------------------------------------------------------------- */
 WITH ordenado AS (
     SELECT s.nome_curto, d.data, f.valor,
@@ -78,8 +79,8 @@ FROM ordenado
 WHERE rn = 1;
 
 /* ---------------------------------------------------------------------
-   EXEMPLO 3 - ROW_NUMBER vs RANK vs DENSE_RANK lado a lado
-   Repara nos empates de valores arredondados da taxa.
+   EXAMPLE 3 - ROW_NUMBER vs RANK vs DENSE_RANK side by side
+   Look at the ties in the rounded deposit rate values.
    --------------------------------------------------------------------- */
 WITH taxa AS (
     SELECT d.data, ROUND(f.valor, 1) AS valor
@@ -97,31 +98,31 @@ ORDER BY valor DESC;
 
 
 /* =====================================================================
-   EXERCÍCIOS (tenta primeiro sem ver as soluções)
+   EXERCISES (try first without looking at the solutions)
    =====================================================================
-   1. Os 3 anos em que o PIB mais cresceu.                      [feito]
-      Esperado: 1980 30.49 | 1977 28.93 | 1983 27.11
+   1. The 3 years with the highest GDP growth.                  [done]
+      Expected: 1980 30.49 | 1977 28.93 | 1983 27.11
 
-   2. O valor MAIS ALTO de cada série, com a data.               [feito]
-      Esperado: PIB 2025 308538.234 | Taxa 2008 4.66
+   2. The HIGHEST value of each series, with its date.          [done]
+      Expected: PIB 2025 308538.234 | Taxa 2008 4.66
 
-   3. Taxa de depósitos: para cada mês, mostra o valor do mês anterior
-      e a diferença (valor - mês anterior). Usa LAG.
+   3. Deposit rate: for each month, show the previous month's value
+      and the difference (value - previous month). Use LAG.
 
-   4. Taxa de depósitos: média móvel de 12 meses.
-      Dica: AVG(f.valor) OVER (ORDER BY d.data
+   4. Deposit rate: 12-month moving average.
+      Hint: AVG(f.valor) OVER (ORDER BY d.data
                                ROWS BETWEEN 11 PRECEDING AND CURRENT ROW)
 
-   5. PIB: o ano com o MAIOR crescimento de cada década.
-      Dica: década = (ano / 10) * 10 ; PARTITION BY década.
+   5. GDP: the year with the HIGHEST growth in each decade.
+      Hint: decade = (year / 10) * 10 ; PARTITION BY decade.
    ===================================================================== */
 
 
 /* =====================================================================
-   SOLUÇÕES
+   SOLUTIONS
    ===================================================================== */
 
--- Solução 1: TOP no SELECT final, ordenado pelo crescimento
+-- Solution 1: TOP in the final SELECT, ordered by growth
 WITH pib AS (
     SELECT d.ano, f.valor,
            LAG(f.valor) OVER (ORDER BY d.ano) AS ano_anterior
@@ -136,7 +137,7 @@ FROM pib
 WHERE ano_anterior IS NOT NULL
 ORDER BY crescimento_pct DESC;
 
--- Solução 2: RANK (mostra todos os empatados, se houver)
+-- Solution 2: RANK (shows every tied row, if any)
 WITH ordenado AS (
     SELECT s.nome_curto, d.data, f.valor,
            RANK() OVER (PARTITION BY s.nome_curto ORDER BY f.valor DESC) AS rn
@@ -148,7 +149,7 @@ SELECT nome_curto, data, valor
 FROM ordenado
 WHERE rn = 1;
 
--- Solução 3
+-- Solution 3
 SELECT d.data, f.valor,
        LAG(f.valor) OVER (ORDER BY d.data)           AS mes_anterior,
        f.valor - LAG(f.valor) OVER (ORDER BY d.data) AS diferenca
@@ -158,7 +159,7 @@ JOIN gold.dim_data  d ON d.data_key  = f.data_key
 WHERE s.nome_curto = N'Taxa de novos depósitos até 1 ano'
 ORDER BY d.data DESC;
 
--- Solução 4
+-- Solution 4
 SELECT d.data, f.valor,
        ROUND(AVG(f.valor) OVER (
            ORDER BY d.data
@@ -170,7 +171,7 @@ JOIN gold.dim_data  d ON d.data_key  = f.data_key
 WHERE s.nome_curto = N'Taxa de novos depósitos até 1 ano'
 ORDER BY d.data DESC;
 
--- Solução 5: dois CTE seguidos (primeiro o crescimento, depois o ranking)
+-- Solution 5: chained CTEs (first the growth, then the ranking)
 WITH pib AS (
     SELECT d.ano, f.valor,
            LAG(f.valor) OVER (ORDER BY d.ano) AS ano_anterior
