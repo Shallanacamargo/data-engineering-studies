@@ -59,6 +59,7 @@ GO
 
 -- Expected: PIB a preços correntes | 2025-12-31 | 308538.234
 EXEC gold.usp_maximo_serie @nome_curto = N'PIB a preços correntes';
+EXEC gold.usp_maximo_serie @nome_curto = N'Taxa de novos depósitos até 1 ano';
 
 
 /* =====================================================================
